@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Basio - لعبة الفضاء</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0a0a1f">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="باسيو">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght:400;700;900&family=Exo+2:wght:300;400;600&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Exo 2', sans-serif;
+            background: linear-gradient(135deg, #0a0a1f 0%, #1a1a3f 50%, #0f0f2a 100%);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 1200px;
+            height: 650px;
+            background: #000;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 0 60px rgba(100, 200, 255, 0.3), 0 0 120px rgba(100, 200, 255, 0.1);
+        }
+        
+        canvas {
+            display: block;
+            image-rendering: crisp-edges;
+        }
+        
+        /* Menu Styles */
+        #menu, #gameOver, #levelComplete {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        
+        .title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 120px;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 40px rgba(100, 200, 255, 0.8), 0 0 80px rgba(100, 200, 255, 0.5);
+            margin-bottom: 20px;
+            letter-spacing: 12px;
+            animation: glow 2s ease-in-out infinite;
+        }
+        
+        @keyframes glow {
+            0%, 100% { text-shadow: 0 0 40px rgba(100, 200, 255, 0.8), 0 0 80px rgba(100, 200, 255, 0.5); }
+            50% { text-shadow: 0 0 60px rgba(100, 200, 255, 1), 0 0 120px rgba(100, 200, 255, 0.7); }
+        }
+        
+        .subtitle {
+            font-family: 'Exo 2', sans-serif;
+            font-size: 24px;
+            color: #64c8ff;
+            margin-bottom: 60px;
+            letter-spacing: 4px;
+        }
+        
+        .menu-btn {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 28px;
+            padding: 18px 50px;
+            margin: 15px;
+            background: linear-gradient(135deg, #1a4d6d 0%, #0d2838 100%);
+            color: #fff;
+            border: 3px solid #64c8ff;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            letter-spacing: 2px;
+            font-weight: 700;
+        }
+        
+        .menu-btn:hover {
+            background: linear-gradient(135deg, #64c8ff 0%, #1a4d6d 100%);
+            transform: scale(1.1);
+            box-shadow: 0 0 30px rgba(100, 200, 255, 0.8);
+        }
+        
+        .instructions {
+            max-width: 700px;
+            padding: 40px;
+            background: rgba(20, 20, 50, 0.9);
+            border: 2px solid #64c8ff;
+            border-radius: 15px;
+            margin-top: 20px;
+        }
+        
+        .instructions h3 {
+            font-family: 'Orbitron', sans-serif;
+            color: #64c8ff;
+            font-size: 32px;
+            margin-bottom: 25px;
+            text-align: center;
+        }
+        
+        .instructions p {
+            color: #fff;
+            font-size: 20px;
+            line-height: 1.8;
+            margin-bottom: 15px;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        /* HUD Styles */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            font-family: 'Orbitron', sans-serif;
+            color: #fff;
+            z-index: 10;
+            font-size: 24px;
+            text-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+        }
+        
+        .hud-item {
+            background: rgba(0, 0, 0, 0.6);
+            padding: 12px 25px;
+            border-radius: 10px;
+            border: 2px solid #64c8ff;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .hud-label {
+            color: #64c8ff;
+            font-weight: 700;
+        }
+        
+        .stats {
+            font-size: 20px;
+            color: #fff;
+            margin: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <!-- HUD -->
+        <div id="hud" class="hidden">
+            <div class="hud-item">
+                <span class="hud-label">المرحلة:</span>
+                <span id="levelNum">1</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">النقاط:</span>
+                <span id="score">0</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">الأرواح:</span>
+                <span id="lives">❤️❤️❤️❤️</span>
+            </div>
+        </div>
+        
+        <!-- Progress Bar -->
+        <div id="progressBar" class="hidden" style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); width: 400px; height: 20px; background: rgba(0,0,0,0.6); border: 2px solid #64c8ff; border-radius: 10px; overflow: hidden;">
+            <div id="progress" style="height: 100%; background: linear-gradient(90deg, #64c8ff, #1a4d6d); width: 0%; transition: width 0.3s;"></div>
+        </div>
+        
+        <!-- Main Menu -->
+        <div id="menu">
+            <h1 class="title">BASIO</h1>
+            <p class="subtitle">مغامرة في الفضاء</p>
+            <button class="menu-btn" onclick="startGame()">ابدأ اللعبة</button>
+            <button class="menu-btn" onclick="showInstructions()">التعليمات</button>
+            <div id="instructionsPanel" class="instructions hidden">
+                <h3>طريقة اللعب</h3>
+                <p>⬅️➡️ السهم اليمين واليسار: الحركة</p>
+                <p>⬆️ السهم للأعلى أو مسافة: القفز</p>
+                <p>💫 اضغط مرتين للقفز المزدوج!</p>
+                <p>🎯 الهدف: اجمع الكواكب والنجوم، تجنب الأعداء، وصل للبوابة</p>
+                <p>🪐 الكواكب = 10 نقاط</p>
+                <p>⭐ النجوم = 50 نقطة</p>
+                <p>🛡️ العملة الذهبية = درع حماية لمدة 5 ثواني</p>
+                <p>❤️ أيقونة الطيار = روح إضافية</p>
+                <button class="menu-btn" onclick="hideInstructions()">رجوع</button>
+            </div>
+        </div>
+        
+        <!-- Game Over Screen -->
+        <div id="gameOver" class="hidden">
+            <h1 class="title">انتهت اللعبة</h1>
+            <p class="stats">المرحلة: <span id="finalLevel">1</span></p>
+            <p class="stats">النقاط النهائية: <span id="finalScore">0</span></p>
+            <button class="menu-btn" onclick="restartGame()">أعد المحاولة</button>
+            <button class="menu-btn" onclick="backToMenu()">القائمة الرئيسية</button>
+        </div>
+        
+        <!-- Level Complete Screen -->
+        <div id="levelComplete" class="hidden">
+            <h1 class="title">أحسنت!</h1>
+            <p class="stats">أكملت المرحلة <span id="completedLevel">1</span></p>
+            <p class="stats">النقاط: <span id="levelScore">0</span></p>
+            <button class="menu-btn" onclick="nextLevel()">المرحلة التالية</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d', { 
+            alpha: false,
+            desynchronized: true
+        });
+        canvas.width = 1200;
+        canvas.height = 650;
+
+        // Game State
+        let gameState = {
+            running: false,
+            level: 1,
+            score: 0,
+            lives: 4,
+            shieldActive: false,
+            shieldTime: 0,
+            checkpoint: { x: 100, y: 450 }
+        };
+
+        // Camera
+        const camera = {
+            x: 0,
+            y: 0
+        };
+
+        // Player
+        const player = {
+            x: 100,
+            y: 450,
+            width: 40,
+            height: 50,
+            velocityY: 0,
+            velocityX: 0,
+            speed: 6,
+            jumpPower: 15,
+            grounded: false,
+            gravity: 0.6,
+            canDoubleJump: false,
+            hasDoubleJumped: false,
+            direction: 1 // 1 for right, -1 for left
+        };
+        
+        // Level width (much longer like Mario)
+        let levelWidth = 5000;
+
+        // Keys
+        const keys = {};
+        
+        // Arrays
+        let platforms = [];
+        let enemies = [];
+        let coins = [];
+        let powerups = [];
+        let stars = [];
+        let particles = [];
+        let earthRotation = 0;
+        
+        // Performance optimization
+        let lastFrameTime = 0;
+        const targetFPS = 60;
+        const frameDelay = 1000 / targetFPS;
+        
+        // Cache static backgrounds
+        let backgroundCanvas = null;
+        let backgroundNeedsRedraw = true;
+        
+        // Particle system for effects
+        class Particle {
+            constructor(x, y, color, size, velocityX, velocityY, life) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.size = size;
+                this.velocityX = velocityX;
+                this.velocityY = velocityY;
+                this.life = life;
+                this.maxLife = life;
+                this.gravity = 0.3;
+            }
+            
+            update() {
+                this.x += this.velocityX;
+                this.y += this.velocityY;
+                this.velocityY += this.gravity;
+                this.life--;
+            }
+            
+            draw(camera) {
+                const alpha = this.life / this.maxLife;
+                ctx.fillStyle = this.color.replace('1)', `${alpha})`);
+                ctx.beginPath();
+                ctx.arc(this.x - camera.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            isDead() {
+                return this.life <= 0;
+            }
+        }
+        
+        // Pre-generate stars for better performance
+        const starLayers = {
+            distant: [],
+            medium: [],
+            close: []
+        };
+        
+        function generateStars() {
+            starLayers.distant = [];
+            starLayers.medium = [];
+            starLayers.close = [];
+            
+            for (let i = 0; i < 100; i++) {
+                starLayers.distant.push({
+                    x: (i * 137.5) % (levelWidth + canvas.width),
+                    y: (i * 73.3) % canvas.height,
+                    size: 0.5 + Math.random() * 1,
+                    alpha: 0.3 + Math.random() * 0.3
+                });
+            }
+            
+            for (let i = 0; i < 50; i++) {
+                starLayers.medium.push({
+                    x: (i * 157.5) % (levelWidth + canvas.width),
+                    y: (i * 93.3) % canvas.height,
+                    size: 1 + Math.random() * 2
+                });
+            }
+            
+            for (let i = 0; i < 20; i++) {
+                starLayers.close.push({
+                    x: (i * 177.5) % (levelWidth + canvas.width),
+                    y: (i * 113.3) % canvas.height,
+                    baseSize: 2
+                });
+            }
+        }
+        
+        // Create particle effect (limit particles for performance)
+        function createParticles(x, y, count, color) {
+            // Limit total particles
+            if (particles.length > 100) return;
+            
+            const actualCount = Math.min(count, 15);
+            for (let i = 0; i < actualCount; i++) {
+                const angle = (Math.PI * 2 * i) / actualCount;
+                const speed = 2 + Math.random() * 3;
+                particles.push(new Particle(
+                    x,
+                    y,
+                    color,
+                    3 + Math.random() * 2,
+                    Math.cos(angle) * speed,
+                    Math.sin(angle) * speed - 2,
+                    30 + Math.random() * 15
+                ));
+            }
+        }
+        
+        // Sound effects (simple beep system)
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(freq, duration) {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.value = freq;
+            oscillator.type = 'sine';
+            
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration);
+        }
+        
+        // Event Listeners
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            if ((e.key === 'ArrowUp' || e.key === ' ')) {
+                if (player.grounded) {
+                    player.velocityY = -player.jumpPower;
+                    player.grounded = false;
+                    player.canDoubleJump = true;
+                    player.hasDoubleJumped = false;
+                    playSound(400, 0.1);
+                    createParticles(player.x + 20, player.y + 50, 4, 'rgba(100, 200, 255, 1)');
+                } else if (player.canDoubleJump && !player.hasDoubleJumped) {
+                    player.velocityY = -player.jumpPower * 0.8;
+                    player.hasDoubleJumped = true;
+                    playSound(500, 0.1);
+                    createParticles(player.x + 20, player.y + 25, 6, 'rgba(255, 215, 0, 1)');
+                }
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+        
+        // Menu Functions
+        function startGame() {
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            document.getElementById('progressBar').classList.remove('hidden');
+            gameState.running = true;
+            gameState.level = 1;
+            gameState.score = 0;
+            gameState.lives = 4;
+            generateStars();
+            initLevel(1);
+            lastFrameTime = performance.now();
+            gameLoop();
+        }
+        
+        function showInstructions() {
+            document.getElementById('instructionsPanel').classList.remove('hidden');
+        }
+        
+        function hideInstructions() {
+            document.getElementById('instructionsPanel').classList.add('hidden');
+        }
+        
+        function restartGame() {
+            document.getElementById('gameOver').classList.add('hidden');
+            gameState.level = 1;
+            gameState.score = 0;
+            gameState.lives = 4;
+            gameState.running = true;
+            initLevel(1);
+        }
+        
+        function backToMenu() {
+            document.getElementById('gameOver').classList.add('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('progressBar').classList.add('hidden');
+            document.getElementById('menu').classList.remove('hidden');
+            gameState.running = false;
+        }
+        
+        function nextLevel() {
+            document.getElementById('levelComplete').classList.add('hidden');
+            gameState.level++;
+            if (gameState.level > 30) {
+                alert('مبروك! أكملت جميع المراحل! 🎉');
+                backToMenu();
+                return;
+            }
+            initLevel(gameState.level);
+            gameState.running = true;
+        }
+        
+        // Initialize Level
+        function initLevel(level) {
+            player.x = 100;
+            player.y = 450;
+            player.velocityY = 0;
+            player.velocityX = 0;
+            camera.x = 0;
+            gameState.checkpoint = { x: 100, y: 450 };
+            
+            platforms = [];
+            enemies = [];
+            coins = [];
+            powerups = [];
+            particles = [];
+            
+            // Difficulty scaling
+            const difficulty = Math.min(level / 30, 1);
+            levelWidth = 3500 + level * 300; // Each level gets longer
+            
+            // Create continuous ground with gaps (like Mario)
+            let groundX = 0;
+            while (groundX < levelWidth) {
+                const gapChance = Math.random();
+                
+                if (gapChance > 0.85 && groundX > 500) {
+                    // Create a gap
+                    groundX += 150 + Math.random() * 100;
+                } else {
+                    // Create ground segment
+                    const segmentWidth = 200 + Math.random() * 300;
+                    platforms.push({ 
+                        x: groundX, 
+                        y: 600, 
+                        width: segmentWidth, 
+                        height: 50, 
+                        type: 'saturn' 
+                    });
+                    groundX += segmentWidth;
+                }
+            }
+            
+            // Add checkpoints every 1500 pixels
+            for (let x = 1500; x < levelWidth - 500; x += 1500) {
+                platforms.push({
+                    x: x,
+                    y: 550,
+                    width: 50,
+                    height: 80,
+                    type: 'checkpoint'
+                });
+            }
+            
+            // Create floating platforms throughout the level
+            for (let x = 300; x < levelWidth - 500; x += 200 + Math.random() * 200) {
+                const platformY = 500 - Math.random() * 300;
+                const platformWidth = 100 + Math.random() * 100;
+                
+                platforms.push({
+                    x: x,
+                    y: platformY,
+                    width: platformWidth,
+                    height: 30,
+                    type: 'saturn'
+                });
+                
+                // Add coins above platforms
+                const coinCount = 2 + Math.floor(Math.random() * 4);
+                for (let i = 0; i < coinCount; i++) {
+                    const isPlanet = Math.random() > 0.3;
+                    coins.push({
+                        x: x + i * 30 + 20,
+                        y: platformY - 50 - Math.random() * 50,
+                        width: 25,
+                        height: 25,
+                        type: isPlanet ? 'planet' : 'star',
+                        collected: false,
+                        rotation: 0
+                    });
+                }
+            }
+            
+            // Scatter coins throughout the level
+            for (let i = 0; i < 30 + level * 2; i++) {
+                const isPlanet = Math.random() > 0.3;
+                coins.push({
+                    x: 200 + Math.random() * (levelWidth - 700),
+                    y: 100 + Math.random() * 400,
+                    width: 25,
+                    height: 25,
+                    type: isPlanet ? 'planet' : 'star',
+                    collected: false,
+                    rotation: 0
+                });
+            }
+            
+            // Generate enemies throughout the level
+            const enemyCount = 10 + Math.floor(level * 0.8);
+            for (let i = 0; i < enemyCount; i++) {
+                const types = ['crow', 'alien', 'meteor'];
+                const type = types[Math.floor(Math.random() * types.length)];
+                const enemyX = 400 + (i / enemyCount) * (levelWidth - 1000) + Math.random() * 200;
+                
+                enemies.push({
+                    x: enemyX,
+                    y: type === 'meteor' ? 50 + Math.random() * 200 : 400 - Math.random() * 250,
+                    width: 35,
+                    height: 35,
+                    type: type,
+                    velocityX: type === 'meteor' ? 0 : (Math.random() - 0.5) * 2,
+                    velocityY: type === 'meteor' ? 2 + difficulty * 2 : 0,
+                    direction: 1,
+                    startX: enemyX,
+                    patrolRange: 150
+                });
+            }
+            
+            // Generate shield powerups (medium rarity) throughout level
+            for (let i = 0; i < 3 + Math.floor(level * 0.3); i++) {
+                if (Math.random() > 0.5) {
+                    powerups.push({
+                        x: 500 + Math.random() * (levelWidth - 1000),
+                        y: 200 + Math.random() * 200,
+                        width: 30,
+                        height: 30,
+                        type: 'shield',
+                        collected: false
+                    });
+                }
+            }
+            
+            // Generate extra lives (rare)
+            for (let i = 0; i < 2; i++) {
+                if (Math.random() > 0.6) {
+                    powerups.push({
+                        x: 800 + Math.random() * (levelWidth - 1500),
+                        y: 150 + Math.random() * 250,
+                        width: 30,
+                        height: 30,
+                        type: 'life',
+                        collected: false
+                    });
+                }
+            }
+            
+            // Add portal at the END of the level (like Mario flag)
+            platforms.push({
+                x: levelWidth - 200,
+                y: 450,
+                width: 80,
+                height: 100,
+                type: 'portal'
+            });
+            
+            updateHUD();
+        }
+        
+        // Update HUD
+        function updateHUD() {
+            document.getElementById('levelNum').textContent = gameState.level;
+            document.getElementById('score').textContent = gameState.score;
+            document.getElementById('lives').textContent = '❤️'.repeat(gameState.lives);
+        }
+        
+        // Draw background
+        function drawBackground() {
+            // Space gradient (static)
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#000814');
+            gradient.addColorStop(0.5, '#001d3d');
+            gradient.addColorStop(1, '#000814');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Optimized star rendering
+            ctx.fillStyle = '#ffffff';
+            
+            // Distant stars (slowest parallax)
+            starLayers.distant.forEach(star => {
+                const x = star.x - camera.x * 0.1;
+                if (x > -10 && x < canvas.width + 10) {
+                    ctx.globalAlpha = star.alpha;
+                    ctx.fillRect(x, star.y, star.size, star.size);
+                }
+            });
+            
+            ctx.globalAlpha = 1;
+            
+            // Medium stars
+            starLayers.medium.forEach(star => {
+                const x = star.x - camera.x * 0.3;
+                if (x > -10 && x < canvas.width + 10) {
+                    ctx.fillRect(x, star.y, star.size, star.size);
+                }
+            });
+            
+            // Twinkling stars (optimized)
+            const twinkle = Math.sin(Date.now() * 0.003) * 0.3 + 0.7;
+            starLayers.close.forEach(star => {
+                const x = star.x - camera.x * 0.5;
+                if (x > -10 && x < canvas.width + 10) {
+                    ctx.globalAlpha = twinkle;
+                    ctx.fillRect(x, star.y, star.baseSize, star.baseSize);
+                }
+            });
+            
+            ctx.globalAlpha = 1;
+            
+            // Earth (moves slowly with parallax)
+            earthRotation += 0.002;
+            const earthX = 900 - camera.x * 0.2;
+            
+            if (earthX > -200 && earthX < canvas.width + 200) {
+                ctx.save();
+                ctx.translate(earthX, 150);
+                ctx.rotate(earthRotation);
+                
+                // Earth glow
+                const glowGradient = ctx.createRadialGradient(0, 0, 80, 0, 0, 100);
+                glowGradient.addColorStop(0, 'rgba(42, 157, 143, 0)');
+                glowGradient.addColorStop(1, 'rgba(42, 157, 143, 0.3)');
+                ctx.fillStyle = glowGradient;
+                ctx.beginPath();
+                ctx.arc(0, 0, 100, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Earth body
+                const earthGradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 80);
+                earthGradient.addColorStop(0, '#2a9d8f');
+                earthGradient.addColorStop(0.5, '#264653');
+                earthGradient.addColorStop(1, '#1a1a2e');
+                ctx.fillStyle = earthGradient;
+                ctx.beginPath();
+                ctx.arc(0, 0, 80, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Earth continents (simplified for performance)
+                ctx.fillStyle = '#e76f51';
+                ctx.beginPath();
+                ctx.arc(-20, -30, 25, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(30, 20, 20, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(-10, 25, 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Clouds (simplified)
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+                ctx.beginPath();
+                ctx.arc(-35, -10, 18, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(40, -20, 12, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.restore();
+            }
+            
+            // Distant Mars (only if visible)
+            const mars = 300 - camera.x * 0.15;
+            if (mars > -150 && mars < canvas.width + 150) {
+                const marsGradient = ctx.createRadialGradient(mars, 400, 0, mars, 400, 40);
+                marsGradient.addColorStop(0, '#cd5c5c');
+                marsGradient.addColorStop(1, '#8b0000');
+                ctx.fillStyle = marsGradient;
+                ctx.beginPath();
+                ctx.arc(mars, 400, 40, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        
+        // Draw pilot
+        function drawPilot() {
+            const x = player.x - camera.x;
+            const y = player.y;
+            
+            ctx.save();
+            
+            // Flip sprite based on direction
+            if (player.direction === -1) {
+                ctx.translate(x + player.width, y);
+                ctx.scale(-1, 1);
+                ctx.translate(-x, -y);
+            }
+            
+            // Shield effect with pulsing animation (optimized)
+            if (gameState.shieldActive) {
+                const pulse = Math.sin(Date.now() * 0.01) * 0.3 + 0.7;
+                ctx.strokeStyle = `rgba(255, 215, 0, ${pulse})`;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(x + 20, y + 25, 35, 0, Math.PI * 2);
+                ctx.stroke();
+                
+                ctx.strokeStyle = `rgba(255, 215, 0, ${pulse * 0.3})`;
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.arc(x + 20, y + 25, 38, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            
+            // Simplified jetpack flames (only when falling fast)
+            if (!player.grounded && player.velocityY > 2) {
+                const flameHeight = Math.min(player.velocityY * 2, 15);
+                ctx.fillStyle = '#ff6600';
+                ctx.fillRect(x + 13, y + 53, 4, flameHeight);
+                ctx.fillRect(x + 23, y + 53, 4, flameHeight);
+                
+                ctx.fillStyle = '#ffaa00';
+                ctx.fillRect(x + 14, y + 53, 2, flameHeight * 0.6);
+                ctx.fillRect(x + 24, y + 53, 2, flameHeight * 0.6);
+            }
+            
+            // Body (dark green suit)
+            ctx.fillStyle = '#1a4d2e';
+            ctx.fillRect(x + 10, y + 20, 20, 25);
+            
+            // White accents
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x + 12, y + 22, 7, 20);
+            ctx.fillRect(x + 21, y + 22, 7, 20);
+            
+            // Arms
+            ctx.fillStyle = '#1a4d2e';
+            ctx.fillRect(x + 5, y + 25, 5, 15);
+            ctx.fillRect(x + 30, y + 25, 5, 15);
+            
+            // Legs (simplified animation)
+            const legOffset = player.velocityX !== 0 && player.grounded ? Math.sin(Date.now() * 0.02) * 1.5 : 0;
+            ctx.fillRect(x + 13, y + 43 + legOffset, 6, 10);
+            ctx.fillRect(x + 21, y + 43 - legOffset, 6, 10);
+            
+            // Helmet (white)
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(x + 20, y + 12, 12, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Dark visor
+            ctx.fillStyle = '#0a0a1f';
+            ctx.beginPath();
+            ctx.arc(x + 20, y + 12, 9, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Visor reflection (simplified)
+            ctx.fillStyle = 'rgba(100, 200, 255, 0.3)';
+            ctx.fillRect(x + 17, y + 9, 4, 4);
+            
+            ctx.restore();
+        }
+        
+        // Draw platforms
+        function drawPlatforms() {
+            platforms.forEach(platform => {
+                const drawX = platform.x - camera.x;
+                
+                // Only draw if visible on screen
+                if (drawX + platform.width < -50 || drawX > canvas.width + 50) return;
+                
+                if (platform.type === 'portal') {
+                    // Galaxy portal
+                    const gradient = ctx.createRadialGradient(
+                        drawX + 40, platform.y + 50, 10,
+                        drawX + 40, platform.y + 50, 50
+                    );
+                    gradient.addColorStop(0, '#ff00ff');
+                    gradient.addColorStop(0.5, '#00ffff');
+                    gradient.addColorStop(1, '#0000ff');
+                    
+                    ctx.fillStyle = gradient;
+                    ctx.beginPath();
+                    ctx.ellipse(drawX + 40, platform.y + 50, 35, 45, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Spiral effect
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    for (let i = 0; i < Math.PI * 4; i += 0.1) {
+                        const r = i * 3;
+                        const x = drawX + 40 + Math.cos(i) * r;
+                        const y = platform.y + 50 + Math.sin(i) * r * 0.7;
+                        if (i === 0) ctx.moveTo(x, y);
+                        else ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                } else if (platform.type === 'checkpoint') {
+                    // Checkpoint flag
+                    const flagColor = platform.activated ? '#00ff00' : '#ffaa00';
+                    
+                    // Pole
+                    ctx.fillStyle = '#888888';
+                    ctx.fillRect(drawX + 20, platform.y, 6, 80);
+                    
+                    // Flag
+                    ctx.fillStyle = flagColor;
+                    ctx.beginPath();
+                    ctx.moveTo(drawX + 26, platform.y + 10);
+                    ctx.lineTo(drawX + 50, platform.y + 25);
+                    ctx.lineTo(drawX + 26, platform.y + 40);
+                    ctx.closePath();
+                    ctx.fill();
+                    
+                    // Flag outline
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    
+                    // Glow effect if activated
+                    if (platform.activated) {
+                        ctx.strokeStyle = 'rgba(0, 255, 0, 0.3)';
+                        ctx.lineWidth = 8;
+                        ctx.beginPath();
+                        ctx.moveTo(drawX + 26, platform.y + 10);
+                        ctx.lineTo(drawX + 50, platform.y + 25);
+                        ctx.lineTo(drawX + 26, platform.y + 40);
+                        ctx.closePath();
+                        ctx.stroke();
+                    }
+                } else {
+                    // Saturn platform
+                    // Planet body
+                    const gradient = ctx.createRadialGradient(
+                        drawX + platform.width / 2, platform.y + 15, 5,
+                        drawX + platform.width / 2, platform.y + 15, 20
+                    );
+                    gradient.addColorStop(0, '#f4a460');
+                    gradient.addColorStop(1, '#cd853f');
+                    
+                    ctx.fillStyle = gradient;
+                    ctx.beginPath();
+                    ctx.ellipse(drawX + platform.width / 2, platform.y + 15, 
+                               platform.width / 2, 15, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Rings
+                    ctx.strokeStyle = 'rgba(139, 117, 91, 0.7)';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.ellipse(drawX + platform.width / 2, platform.y + 15,
+                               platform.width * 0.65, 8, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            });
+        }
+        
+        // Draw enemies
+        function drawEnemies() {
+            enemies.forEach(enemy => {
+                const drawX = enemy.x - camera.x;
+                
+                // Only draw if visible on screen
+                if (drawX + enemy.width < -50 || drawX > canvas.width + 50) return;
+                
+                if (enemy.type === 'crow') {
+                    // Simple crow
+                    ctx.fillStyle = '#1a1a1a';
+                    // Body
+                    ctx.fillRect(drawX + 8, enemy.y + 15, 18, 12);
+                    // Head
+                    ctx.beginPath();
+                    ctx.arc(drawX + 10, enemy.y + 12, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                    // Beak
+                    ctx.fillStyle = '#ffaa00';
+                    ctx.beginPath();
+                    ctx.moveTo(drawX + 5, enemy.y + 12);
+                    ctx.lineTo(drawX, enemy.y + 12);
+                    ctx.lineTo(drawX + 5, enemy.y + 15);
+                    ctx.fill();
+                    // Wings
+                    ctx.fillStyle = '#1a1a1a';
+                    ctx.beginPath();
+                    ctx.ellipse(drawX + 5, enemy.y + 20, 8, 4, -0.3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.ellipse(drawX + 28, enemy.y + 20, 8, 4, 0.3, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (enemy.type === 'alien') {
+                    // Scary alien
+                    ctx.fillStyle = '#00ff00';
+                    // Head
+                    ctx.beginPath();
+                    ctx.arc(drawX + 17, enemy.y + 12, 15, 0, Math.PI * 2);
+                    ctx.fill();
+                    // Eyes (menacing)
+                    ctx.fillStyle = '#ff0000';
+                    ctx.beginPath();
+                    ctx.arc(drawX + 12, enemy.y + 10, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(drawX + 22, enemy.y + 10, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    // Mouth
+                    ctx.strokeStyle = '#000000';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(drawX + 17, enemy.y + 15, 6, 0, Math.PI);
+                    ctx.stroke();
+                    // Teeth
+                    ctx.beginPath();
+                    ctx.moveTo(drawX + 12, enemy.y + 15);
+                    ctx.lineTo(drawX + 12, enemy.y + 18);
+                    ctx.moveTo(drawX + 17, enemy.y + 15);
+                    ctx.lineTo(drawX + 17, enemy.y + 19);
+                    ctx.moveTo(drawX + 22, enemy.y + 15);
+                    ctx.lineTo(drawX + 22, enemy.y + 18);
+                    ctx.stroke();
+                    // Body
+                    ctx.fillStyle = '#00aa00';
+                    ctx.fillRect(drawX + 10, enemy.y + 25, 14, 8);
+                } else if (enemy.type === 'meteor') {
+                    // Flaming meteor
+                    // Meteor body
+                    ctx.fillStyle = '#4a4a4a';
+                    ctx.beginPath();
+                    ctx.arc(drawX + 17, enemy.y + 17, 15, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Craters
+                    ctx.fillStyle = '#2a2a2a';
+                    ctx.beginPath();
+                    ctx.arc(drawX + 12, enemy.y + 12, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(drawX + 22, enemy.y + 20, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Flames
+                    ctx.fillStyle = '#ff6600';
+                    ctx.beginPath();
+                    ctx.moveTo(drawX + 17, enemy.y + 32);
+                    ctx.lineTo(drawX + 12, enemy.y + 40);
+                    ctx.lineTo(drawX + 17, enemy.y + 37);
+                    ctx.lineTo(drawX + 22, enemy.y + 42);
+                    ctx.lineTo(drawX + 22, enemy.y + 35);
+                    ctx.fill();
+                    
+                    ctx.fillStyle = '#ffaa00';
+                    ctx.beginPath();
+                    ctx.moveTo(drawX + 17, enemy.y + 32);
+                    ctx.lineTo(drawX + 15, enemy.y + 38);
+                    ctx.lineTo(drawX + 19, enemy.y + 36);
+                    ctx.fill();
+                }
+            });
+        }
+        
+        // Draw coins
+        function drawCoins() {
+            coins.forEach(coin => {
+                if (coin.collected) return;
+                
+                const drawX = coin.x - camera.x;
+                
+                // Only draw if visible on screen
+                if (drawX + coin.width < -50 || drawX > canvas.width + 50) return;
+                
+                if (coin.type === 'planet') {
+                    // Small planet coin
+                    const gradient = ctx.createRadialGradient(
+                        drawX + 12, coin.y + 12, 3,
+                        drawX + 12, coin.y + 12, 12
+                    );
+                    gradient.addColorStop(0, '#64c8ff');
+                    gradient.addColorStop(1, '#1a4d6d');
+                    
+                    ctx.fillStyle = gradient;
+                    ctx.beginPath();
+                    ctx.arc(drawX + 12, coin.y + 12, 12, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // Star (simplified rotation)
+                    coin.rotation += 0.03;
+                    
+                    ctx.save();
+                    ctx.translate(drawX + 12, coin.y + 12);
+                    ctx.rotate(coin.rotation);
+                    
+                    ctx.fillStyle = '#ffff00';
+                    ctx.strokeStyle = '#ffaa00';
+                    ctx.lineWidth = 2;
+                    
+                    // Simplified star shape
+                    ctx.beginPath();
+                    ctx.moveTo(0, -12);
+                    ctx.lineTo(3, -3);
+                    ctx.lineTo(12, 0);
+                    ctx.lineTo(3, 3);
+                    ctx.lineTo(0, 12);
+                    ctx.lineTo(-3, 3);
+                    ctx.lineTo(-12, 0);
+                    ctx.lineTo(-3, -3);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    
+                    ctx.restore();
+                }
+            });
+        }
+        
+        // Draw powerups
+        function drawPowerups() {
+            powerups.forEach(powerup => {
+                if (powerup.collected) return;
+                
+                const drawX = powerup.x - camera.x;
+                
+                // Only draw if visible on screen
+                if (drawX + powerup.width < -50 || drawX > canvas.width + 50) return;
+                
+                if (powerup.type === 'shield') {
+                    // Golden shield coin
+                    ctx.fillStyle = '#FFD700';
+                    ctx.strokeStyle = '#FFA500';
+                    ctx.lineWidth = 3;
+                    
+                    ctx.beginPath();
+                    ctx.arc(drawX + 15, powerup.y + 15, 12, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    
+                    // Shield symbol
+                    ctx.fillStyle = '#FFA500';
+                    ctx.beginPath();
+                    ctx.moveTo(drawX + 15, powerup.y + 8);
+                    ctx.lineTo(drawX + 20, powerup.y + 12);
+                    ctx.lineTo(drawX + 20, powerup.y + 18);
+                    ctx.lineTo(drawX + 15, powerup.y + 22);
+                    ctx.lineTo(drawX + 10, powerup.y + 18);
+                    ctx.lineTo(drawX + 10, powerup.y + 12);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (powerup.type === 'life') {
+                    // Silver pilot icon
+                    ctx.fillStyle = '#C0C0C0';
+                    ctx.strokeStyle = '#A0A0A0';
+                    ctx.lineWidth = 2;
+                    
+                    // Helmet
+                    ctx.beginPath();
+                    ctx.arc(drawX + 15, powerup.y + 12, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    
+                    // Body
+                    ctx.fillRect(drawX + 10, powerup.y + 20, 10, 8);
+                    ctx.strokeRect(drawX + 10, powerup.y + 20, 10, 8);
+                }
+            });
+        }
+        
+        // Update game
+        function update() {
+            if (!gameState.running) return;
+            
+            // Shield timer
+            if (gameState.shieldActive) {
+                gameState.shieldTime--;
+                if (gameState.shieldTime <= 0) {
+                    gameState.shieldActive = false;
+                }
+            }
+            
+            // Player movement
+            if (keys['ArrowLeft']) {
+                player.velocityX = -player.speed;
+                player.direction = -1;
+            } else if (keys['ArrowRight']) {
+                player.velocityX = player.speed;
+                player.direction = 1;
+            } else {
+                player.velocityX = 0;
+            }
+            
+            player.x += player.velocityX;
+            player.velocityY += player.gravity;
+            player.y += player.velocityY;
+            
+            // Boundary check
+            if (player.x < 0) player.x = 0;
+            if (player.x > levelWidth - player.width) player.x = levelWidth - player.width;
+            
+            // Camera follows player (like Mario)
+            const cameraOffset = canvas.width / 3;
+            if (player.x - camera.x > cameraOffset) {
+                camera.x = player.x - cameraOffset;
+            }
+            if (player.x - camera.x < 100) {
+                camera.x = player.x - 100;
+            }
+            
+            // Camera boundaries
+            if (camera.x < 0) camera.x = 0;
+            if (camera.x > levelWidth - canvas.width) camera.x = levelWidth - canvas.width;
+            
+            // Platform collision
+            player.grounded = false;
+            platforms.forEach(platform => {
+                if (platform.type === 'portal') {
+                    // Portal collision (level complete)
+                    if (player.x < platform.x + platform.width &&
+                        player.x + player.width > platform.x &&
+                        player.y < platform.y + platform.height &&
+                        player.y + player.height > platform.y) {
+                        levelComplete();
+                    }
+                } else if (platform.type === 'checkpoint') {
+                    // Checkpoint collision
+                    if (player.x < platform.x + platform.width &&
+                        player.x + player.width > platform.x &&
+                        player.y < platform.y + platform.height &&
+                        player.y + player.height > platform.y) {
+                        if (gameState.checkpoint.x < platform.x) {
+                            gameState.checkpoint = { x: platform.x, y: platform.y - 50 };
+                            playSound(700, 0.15);
+                            createParticles(platform.x + 25, platform.y + 40, 12, 'rgba(0, 255, 0, 1)');
+                            platform.activated = true;
+                        }
+                    }
+                } else {
+                    if (player.x < platform.x + platform.width &&
+                        player.x + player.width > platform.x &&
+                        player.y + player.height >= platform.y &&
+                        player.y + player.height <= platform.y + 20 &&
+                        player.velocityY >= 0) {
+                        player.y = platform.y - player.height;
+                        player.velocityY = 0;
+                        player.grounded = true;
+                    }
+                }
+            });
+            
+            // Enemy movement and collision
+            enemies.forEach(enemy => {
+                if (enemy.type === 'crow' || enemy.type === 'alien') {
+                    enemy.x += enemy.velocityX;
+                    // Patrol in a limited area
+                    if (enemy.x < enemy.startX - enemy.patrolRange || 
+                        enemy.x > enemy.startX + enemy.patrolRange) {
+                        enemy.velocityX *= -1;
+                    }
+                } else if (enemy.type === 'meteor') {
+                    enemy.y += enemy.velocityY;
+                    if (enemy.y > canvas.height) {
+                        enemy.y = -enemy.height;
+                    }
+                }
+                
+                // Collision with player
+                if (!gameState.shieldActive &&
+                    player.x < enemy.x + enemy.width &&
+                    player.x + player.width > enemy.x &&
+                    player.y < enemy.y + enemy.height &&
+                    player.y + player.height > enemy.y) {
+                    playerHit();
+                }
+            });
+            
+            // Coin collection
+            coins.forEach(coin => {
+                if (coin.collected) return;
+                
+                if (player.x < coin.x + coin.width &&
+                    player.x + player.width > coin.x &&
+                    player.y < coin.y + coin.height &&
+                    player.y + player.height > coin.y) {
+                    coin.collected = true;
+                    if (coin.type === 'planet') {
+                        gameState.score += 10;
+                        playSound(600, 0.1);
+                        createParticles(coin.x + 12, coin.y + 12, 6, 'rgba(100, 200, 255, 1)');
+                    } else {
+                        gameState.score += 50;
+                        playSound(800, 0.15);
+                        createParticles(coin.x + 12, coin.y + 12, 8, 'rgba(255, 255, 0, 1)');
+                    }
+                    updateHUD();
+                }
+            });
+            
+            // Powerup collection
+            powerups.forEach(powerup => {
+                if (powerup.collected) return;
+                
+                if (player.x < powerup.x + powerup.width &&
+                    player.x + player.width > powerup.x &&
+                    player.y < powerup.y + powerup.height &&
+                    player.y + player.height > powerup.y) {
+                    powerup.collected = true;
+                    
+                    if (powerup.type === 'shield') {
+                        gameState.shieldActive = true;
+                        gameState.shieldTime = 300; // 5 seconds at 60fps
+                        playSound(1000, 0.2);
+                        createParticles(powerup.x + 15, powerup.y + 15, 10, 'rgba(255, 215, 0, 1)');
+                    } else if (powerup.type === 'life') {
+                        gameState.lives++;
+                        updateHUD();
+                        playSound(900, 0.2);
+                        createParticles(powerup.x + 15, powerup.y + 15, 10, 'rgba(192, 192, 192, 1)');
+                    }
+                }
+            });
+            
+            // Update particles (limit and optimize)
+            if (particles.length > 0) {
+                // Remove dead particles more efficiently
+                particles = particles.filter(p => {
+                    p.update();
+                    return !p.isDead();
+                });
+                
+                // Hard limit on particles
+                if (particles.length > 80) {
+                    particles = particles.slice(-80);
+                }
+            }
+            
+            // Fall death
+            if (player.y > canvas.height) {
+                playerHit();
+            }
+        }
+        
+        function playerHit() {
+            createParticles(player.x + 20, player.y + 25, 12, 'rgba(255, 0, 0, 1)');
+            gameState.lives--;
+            updateHUD();
+            playSound(200, 0.3);
+            
+            if (gameState.lives <= 0) {
+                gameOver();
+            } else {
+                // Respawn at checkpoint
+                player.x = gameState.checkpoint.x;
+                player.y = gameState.checkpoint.y;
+                player.velocityY = 0;
+                player.velocityX = 0;
+                camera.x = Math.max(0, gameState.checkpoint.x - 100);
+            }
+        }
+        
+        function levelComplete() {
+            gameState.running = false;
+            document.getElementById('completedLevel').textContent = gameState.level;
+            document.getElementById('levelScore').textContent = gameState.score;
+            document.getElementById('levelComplete').classList.remove('hidden');
+            playSound(1200, 0.5);
+        }
+        
+        function gameOver() {
+            gameState.running = false;
+            document.getElementById('finalLevel').textContent = gameState.level;
+            document.getElementById('finalScore').textContent = gameState.score;
+            document.getElementById('gameOver').classList.remove('hidden');
+        }
+        
+        // Main game loop
+        function gameLoop(currentTime) {
+            // Frame limiting for consistent performance
+            const elapsed = currentTime - lastFrameTime;
+            
+            if (elapsed < frameDelay) {
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+            
+            lastFrameTime = currentTime - (elapsed % frameDelay);
+            
+            update();
+            
+            // Update progress bar (less frequently)
+            if (Math.floor(currentTime / 100) % 3 === 0) {
+                const progress = (player.x / levelWidth) * 100;
+                document.getElementById('progress').style.width = Math.min(progress, 100) + '%';
+            }
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw in optimal order (back to front)
+            drawBackground();
+            drawPlatforms();
+            drawCoins();
+            drawPowerups();
+            drawEnemies();
+            
+            // Draw particles (batch rendering)
+            if (particles.length > 0) {
+                particles.forEach(p => p.draw(camera));
+            }
+            
+            drawPilot();
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Register Service Worker for PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('Service Worker registered'))
+                    .catch(err => console.log('Service Worker registration failed'));
+            });
+        }
+    </script>
+</body>
+</html>
